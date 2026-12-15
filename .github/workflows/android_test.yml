@@ -1,0 +1,117 @@
+name: Android CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  schedule:
+    - cron: "0 3 * * 1"
+  workflow_dispatch:
+    inputs:
+      imgui_bundle_repo:
+        description: "imgui_bundle repository to build Android wheels from"
+        required: false
+        type: string
+        default: "guoxx/imgui_bundle"
+      imgui_bundle_ref:
+        description: "imgui_bundle branch, tag, or commit SHA"
+        required: false
+        type: string
+        default: "android-wheel"
+
+permissions:
+  contents: read
+
+jobs:
+  android-test:
+    name: Build & Test (Python ${{ matrix.python }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - python: "3.13"
+            cp_tag: "cp313"
+            cibw_build: "cp313-*"
+          - python: "3.14"
+            cp_tag: "cp314"
+            cibw_build: "cp314-*"
+
+    steps:
+      - name: Checkout imgui_bundle_android
+        uses: actions/checkout@v4
+
+      - name: Checkout imgui_bundle
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ inputs.imgui_bundle_repo || 'guoxx/imgui_bundle' }}
+          ref: ${{ inputs.imgui_bundle_ref || 'android-wheel' }}
+          path: _imgui_bundle
+          submodules: recursive
+          persist-credentials: false
+
+      - name: Build imgui_bundle Android wheels (${{ matrix.cibw_build }})
+        uses: pypa/cibuildwheel@f9b966cfadf4109556cadc5bb39ddb72d0ce664e # v4.3.5
+        with:
+          package-dir: _imgui_bundle
+          output-dir: app/wheels
+        env:
+          CIBW_PLATFORM: android
+          CIBW_BUILD: ${{ matrix.cibw_build }}
+          CIBW_TEST_SKIP: "*"
+
+      - name: Verify built wheels and reclaim disk space
+        shell: bash
+        env:
+          CP_TAG: ${{ matrix.cp_tag }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          ls -la app/wheels/*.whl
+          for abi in arm64_v8a x86_64; do
+            matches=(app/wheels/imgui_bundle-*-${CP_TAG}-${CP_TAG}-android_*_${abi}.whl)
+            if [ "${#matches[@]}" -ne 1 ]; then
+              echo "ERROR: Expected 1 ${CP_TAG} wheel for ${abi} in app/wheels/, found ${#matches[@]}" >&2
+              exit 1
+            fi
+          done
+          rm -rf _imgui_bundle
+          df -h .
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Python ${{ matrix.python }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: "${{ matrix.python }}"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Enable KVM permissions for Android emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Build APK and run instrumented tests on Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_4
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          disable-animations: true
+          script: |
+            ./gradlew assembleDebug -PpythonVersion=${{ matrix.python }} -PbuildPython="$(which python)"
+            adb logcat -c || true
+            ./gradlew connectedDebugAndroidTest -PpythonVersion=${{ matrix.python }} -PbuildPython="$(which python)" || (adb logcat -d -s ImGuiGLSurfaceView:I ImGuiInstrumentedTest:I TestRunner:I AndroidRuntime:E || true; exit 1)
+            echo "=== Instrumented Test Summary & Metrics (Python ${{ matrix.python }}) ==="
+            adb logcat -d -s ImGuiGLSurfaceView:I ImGuiInstrumentedTest:I TestRunner:I || true
+            find app/build/outputs/androidTest-results -name '*.xml' -exec head -n 5 {} + || true

@@ -1,0 +1,16 @@
+app/wheels/*.whl
+_imgui_bundle/
+local.properties
+.gradle/
+build/
+app/build/
+.idea/
+*.iml
+.DS_Store
+*.hprof
+.externalNativeBuild/
+.cxx/
+captures/
+/screenshot-*.png
+**/__pycache__/
+*.pyc
