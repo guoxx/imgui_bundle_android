@@ -13,12 +13,12 @@ on:
         description: "imgui_bundle repository to build Android wheels from"
         required: false
         type: string
-        default: "guoxx/imgui_bundle"
+        default: "pthom/imgui_bundle"
       imgui_bundle_ref:
         description: "imgui_bundle branch, tag, or commit SHA"
         required: false
         type: string
-        default: "android-wheel"
+        default: "main"
 
 permissions:
   contents: read
@@ -45,8 +45,8 @@ jobs:
       - name: Checkout imgui_bundle
         uses: actions/checkout@v4
         with:
-          repository: ${{ inputs.imgui_bundle_repo || 'guoxx/imgui_bundle' }}
-          ref: ${{ inputs.imgui_bundle_ref || 'android-wheel' }}
+          repository: ${{ inputs.imgui_bundle_repo || 'pthom/imgui_bundle' }}
+          ref: ${{ inputs.imgui_bundle_ref || 'main' }}
           path: _imgui_bundle
           submodules: recursive
           persist-credentials: false

@@ -20,7 +20,7 @@ Python 3.14.0 on Android x86_64 Emulator (GLES3):
 1. Clone `imgui_bundle` with recursive submodules and build `arm64_v8a` and `x86_64` Android wheels from source directly into `app/wheels/`:
 
    ```bash
-   git clone --recursive -b android-wheel https://github.com/guoxx/imgui_bundle.git _imgui_bundle
+   git clone --recursive https://github.com/pthom/imgui_bundle.git _imgui_bundle
    CIBW_BUILD="cp313-*" CIBW_TEST_SKIP="*" \
      cibuildwheel --platform android --output-dir app/wheels _imgui_bundle
    ```
@@ -46,7 +46,7 @@ Python 3.14.0 on Android x86_64 Emulator (GLES3):
 
 [`.github/workflows/android_test.yml`](.github/workflows/android_test.yml) tests a single-job-per-Python-version matrix (`3.13` and `3.14`) on `ubuntu-latest`, triggered on `push` to `main`, `pull_request`, a weekly `schedule` (`0 3 * * 1`, Mondays at 03:00 UTC), and `workflow_dispatch`:
 
-- Accepts optional `workflow_dispatch` inputs `imgui_bundle_repo` (default: `guoxx/imgui_bundle`) and `imgui_bundle_ref` (default: `android-wheel`).
+- Accepts optional `workflow_dispatch` inputs `imgui_bundle_repo` (default: `pthom/imgui_bundle`) and `imgui_bundle_ref` (default: `main`).
 - Checks out `imgui_bundle` with recursive submodules into `_imgui_bundle/` and builds both `arm64_v8a` and `x86_64` Android wheels from source directly into `app/wheels/` via `pypa/cibuildwheel` (`CIBW_PLATFORM=android`, `CIBW_TEST_SKIP="*"`).
 - Verifies both ABI wheels exist in `app/wheels/` and deletes `_imgui_bundle/` to reclaim runner disk space before starting the emulator.
 - Builds `assembleDebug` and runs `connectedDebugAndroidTest` on an API 34 `x86_64` `google_apis` (`pixel_4`) emulator with `-gpu swiftshader_indirect`, printing the instrumented test summary and metrics directly to the job log.
